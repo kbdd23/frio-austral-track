@@ -1,5 +1,6 @@
 from django.db.models import Count
 from rest_framework import viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -43,6 +44,11 @@ class CargaViewSet(viewsets.ModelViewSet):
     queryset = Carga.objects.all().order_by('id')
     serializer_class = CargaSerializer
     permission_classes = [EsAdministradorUOperaciones]
+
+    def perform_destroy(self, instance):
+        if instance.viaje and instance.viaje.estado == Viaje.Estado.FINALIZADO:
+            raise ValidationError({'detalle': 'La carga pertenece a un viaje finalizado (RN-A07).'})
+        instance.delete()
 
 
 class ViajeViewSet(viewsets.ModelViewSet):
