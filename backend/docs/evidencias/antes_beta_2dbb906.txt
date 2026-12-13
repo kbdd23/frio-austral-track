@@ -1,0 +1,176 @@
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+
+Found 34 test(s).
+test_conductor_no_puede_crear_camion (core.tests.AutenticacionTests.test_conductor_no_puede_crear_camion) ... ok
+test_endpoint_sin_token_devuelve_401 (core.tests.AutenticacionTests.test_endpoint_sin_token_devuelve_401) ... ok
+test_login_devuelve_tokens_y_rol (core.tests.AutenticacionTests.test_login_devuelve_tokens_y_rol) ... ok
+test_conductor_solo_ve_lo_de_su_ruta (logistica.test_seguridad.RutaDelDiaTests.test_conductor_solo_ve_lo_de_su_ruta) ... FAIL
+test_panel_reservado_a_gerencia (logistica.test_seguridad.RutaDelDiaTests.test_panel_reservado_a_gerencia) ... FAIL
+test_un_viaje_de_ayer_solo_se_ve_si_sigue_en_curso (logistica.test_seguridad.RutaDelDiaTests.test_un_viaje_de_ayer_solo_se_ve_si_sigue_en_curso) ... FAIL
+test_camion_en_mantencion (logistica.test_seguridad.ViajesRechazadosTests.test_camion_en_mantencion) ... FAIL
+test_capacidad_tambien_por_el_endpoint_de_cargas (logistica.test_seguridad.ViajesRechazadosTests.test_capacidad_tambien_por_el_endpoint_de_cargas) ... FAIL
+test_carga_de_viaje_finalizado_es_inmutable (logistica.test_seguridad.ViajesRechazadosTests.test_carga_de_viaje_finalizado_es_inmutable) ... FAIL
+test_conductor_ocupado (logistica.test_seguridad.ViajesRechazadosTests.test_conductor_ocupado) ... FAIL
+test_edicion_rechazada_conserva_el_viaje (logistica.test_seguridad.ViajesRechazadosTests.test_edicion_rechazada_conserva_el_viaje) ... FAIL
+test_exceso_de_peso (logistica.test_seguridad.ViajesRechazadosTests.test_exceso_de_peso) ... FAIL
+test_camion_en_mantencion_no_es_asignable (logistica.tests.ReglasNegocioTests.test_camion_en_mantencion_no_es_asignable) ... ok
+test_conductor_solo_ve_sus_viajes (logistica.tests.ReglasNegocioTests.test_conductor_solo_ve_sus_viajes) ... ok
+test_dashboard_calcula_desde_la_base (logistica.tests.ReglasNegocioTests.test_dashboard_calcula_desde_la_base) ... ok
+test_patente_duplicada_es_rechazada (logistica.tests.ReglasNegocioTests.test_patente_duplicada_es_rechazada) ... ok
+test_peso_sobre_capacidad_es_rechazado (logistica.tests.ReglasNegocioTests.test_peso_sobre_capacidad_es_rechazado) ... ok
+test_solapamiento_de_conductor_es_rechazado (logistica.tests.ReglasNegocioTests.test_solapamiento_de_conductor_es_rechazado) ... ok
+test_transicion_invalida_de_estado (logistica.tests.ReglasNegocioTests.test_transicion_invalida_de_estado) ... ok
+test_viaje_finalizado_no_se_elimina (logistica.tests.ReglasNegocioTests.test_viaje_finalizado_no_se_elimina) ... ok
+test_no_modifica_ni_elimina_sus_lecturas (termico.test_seguridad.AccesoConductorTests.test_no_modifica_ni_elimina_sus_lecturas) ... FAIL
+test_no_registra_lecturas_en_viajes_ajenos (termico.test_seguridad.AccesoConductorTests.test_no_registra_lecturas_en_viajes_ajenos) ... ok
+test_solo_ve_alertas_y_resumen_de_su_ruta (termico.test_seguridad.AccesoConductorTests.test_solo_ve_alertas_y_resumen_de_su_ruta) ... FAIL
+test_sobre_menos_12 (termico.test_seguridad.BordesDeQuinceMinutosTests.test_sobre_menos_12) ... ok
+test_sobre_menos_15 (termico.test_seguridad.BordesDeQuinceMinutosTests.test_sobre_menos_15) ... ok
+test_valor_igual_al_umbral_no_cuenta (termico.test_seguridad.BordesDeQuinceMinutosTests.test_valor_igual_al_umbral_no_cuenta) ... ok
+test_alerta_se_cierra_al_normalizar (termico.tests.EvaluacionTermicaTests.test_alerta_se_cierra_al_normalizar) ... ok
+test_desviacion_fuera_de_rango (termico.tests.EvaluacionTermicaTests.test_desviacion_fuera_de_rango) ... ok
+test_lectura_normal (termico.tests.EvaluacionTermicaTests.test_lectura_normal) ... ok
+test_nueva_anomalia_genera_nueva_alerta (termico.tests.EvaluacionTermicaTests.test_nueva_anomalia_genera_nueva_alerta) ... ok
+test_quince_minutos_exactos_no_activan (termico.tests.EvaluacionTermicaTests.test_quince_minutos_exactos_no_activan) ... ok
+test_quince_minutos_y_un_segundo_activan (termico.tests.EvaluacionTermicaTests.test_quince_minutos_y_un_segundo_activan) ... ok
+test_ruptura_sobre_menos_doce (termico.tests.EvaluacionTermicaTests.test_ruptura_sobre_menos_doce) ... ok
+test_sin_alertas_duplicadas (termico.tests.EvaluacionTermicaTests.test_sin_alertas_duplicadas) ... ok
+
+======================================================================
+FAIL: test_conductor_solo_ve_lo_de_su_ruta (logistica.test_seguridad.RutaDelDiaTests.test_conductor_solo_ve_lo_de_su_ruta)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\logistica\test_seguridad.py", line 72, in test_conductor_solo_ve_lo_de_su_ruta
+    self.assertEqual(self.ids('camiones'), [self.viaje.camion_id])
+AssertionError: Lists differ: [2, 1] != [1]
+
+First differing element 0:
+2
+1
+
+First list contains 1 additional elements.
+First extra element 1:
+1
+
+- [2, 1]
++ [1]
+
+======================================================================
+FAIL: test_panel_reservado_a_gerencia (logistica.test_seguridad.RutaDelDiaTests.test_panel_reservado_a_gerencia)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\logistica\test_seguridad.py", line 87, in test_panel_reservado_a_gerencia
+    self.assertEqual(self.client.get('/api/dashboard/').status_code, 403)
+AssertionError: 200 != 403
+
+======================================================================
+FAIL: test_un_viaje_de_ayer_solo_se_ve_si_sigue_en_curso (logistica.test_seguridad.RutaDelDiaTests.test_un_viaje_de_ayer_solo_se_ve_si_sigue_en_curso)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\logistica\test_seguridad.py", line 81, in test_un_viaje_de_ayer_solo_se_ve_si_sigue_en_curso
+    self.assertEqual(self.ids('viajes'), [])
+AssertionError: Lists differ: [1] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+1
+
+- [1]
+?  -
+
++ []
+
+======================================================================
+FAIL: test_camion_en_mantencion (logistica.test_seguridad.ViajesRechazadosTests.test_camion_en_mantencion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\logistica\test_seguridad.py", line 33, in test_camion_en_mantencion
+    self.assert_rechazo_sin_rastro(self.datos(camion, self.crear_conductor('tres'), carga), carga)
+  File "backend\logistica\test_seguridad.py", line 26, in assert_rechazo_sin_rastro
+    self.assertEqual(Viaje.objects.count(), 2)
+AssertionError: 3 != 2
+
+======================================================================
+FAIL: test_capacidad_tambien_por_el_endpoint_de_cargas (logistica.test_seguridad.ViajesRechazadosTests.test_capacidad_tambien_por_el_endpoint_de_cargas)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\logistica\test_seguridad.py", line 56, in test_capacidad_tambien_por_el_endpoint_de_cargas
+    self.assertEqual(respuesta.status_code, 400)
+AssertionError: 200 != 400
+
+======================================================================
+FAIL: test_carga_de_viaje_finalizado_es_inmutable (logistica.test_seguridad.ViajesRechazadosTests.test_carga_de_viaje_finalizado_es_inmutable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\logistica\test_seguridad.py", line 61, in test_carga_de_viaje_finalizado_es_inmutable
+    self.assertEqual(self.client.patch(url, {'viaje': None}, format='json').status_code, 400)
+AssertionError: 200 != 400
+
+======================================================================
+FAIL: test_conductor_ocupado (logistica.test_seguridad.ViajesRechazadosTests.test_conductor_ocupado)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\logistica\test_seguridad.py", line 43, in test_conductor_ocupado
+    self.assert_rechazo_sin_rastro(self.datos(camion, self.viaje.conductor, carga), carga)
+  File "backend\logistica\test_seguridad.py", line 26, in assert_rechazo_sin_rastro
+    self.assertEqual(Viaje.objects.count(), 2)
+AssertionError: 3 != 2
+
+======================================================================
+FAIL: test_edicion_rechazada_conserva_el_viaje (logistica.test_seguridad.ViajesRechazadosTests.test_edicion_rechazada_conserva_el_viaje)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\logistica\test_seguridad.py", line 51, in test_edicion_rechazada_conserva_el_viaje
+    self.assertEqual(list(Carga.objects.filter(viaje=self.viaje)), [self.carga])
+AssertionError: Lists differ: [<Carga: Centolla x1 (5000.00 kg)>] != [<Carga: Centolla x1 (100 kg)>]
+
+First differing element 0:
+<Carga: Centolla x1 (5000.00 kg)>
+<Carga: Centolla x1 (100 kg)>
+
+- [<Carga: Centolla x1 (5000.00 kg)>]
+?                       ^  ----
+
++ [<Carga: Centolla x1 (100 kg)>]
+?                       ^
+
+
+======================================================================
+FAIL: test_exceso_de_peso (logistica.test_seguridad.ViajesRechazadosTests.test_exceso_de_peso)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\logistica\test_seguridad.py", line 38, in test_exceso_de_peso
+    self.assert_rechazo_sin_rastro(self.datos(camion, self.crear_conductor('tres'), carga), carga)
+  File "backend\logistica\test_seguridad.py", line 26, in assert_rechazo_sin_rastro
+    self.assertEqual(Viaje.objects.count(), 2)
+AssertionError: 3 != 2
+
+======================================================================
+FAIL: test_no_modifica_ni_elimina_sus_lecturas (termico.test_seguridad.AccesoConductorTests.test_no_modifica_ni_elimina_sus_lecturas)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\termico\test_seguridad.py", line 55, in test_no_modifica_ni_elimina_sus_lecturas
+    self.assertEqual(self.client.patch(url, {'temperatura': '-20.00'}).status_code, 403)
+AssertionError: 200 != 403
+
+======================================================================
+FAIL: test_solo_ve_alertas_y_resumen_de_su_ruta (termico.test_seguridad.AccesoConductorTests.test_solo_ve_alertas_y_resumen_de_su_ruta)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "backend\termico\test_seguridad.py", line 65, in test_solo_ve_alertas_y_resumen_de_su_ruta
+    self.assertEqual([a['viaje'] for a in self.client.get('/api/alertas/').data], [self.viaje.pk])
+AssertionError: Lists differ: [1, 2] != [1]
+
+First list contains 1 additional elements.
+First extra element 1:
+2
+
+- [1, 2]
++ [1]
+
+----------------------------------------------------------------------
+Ran 34 tests in 0.219s
+
+FAILED (failures=11)
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+System check identified no issues (0 silenced).
