@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.permissions import EsAdministradorUOperaciones
+from logistica.services import viajes_del_conductor
 
 from .models import AlertaTermica, LecturaTemperatura
 from .serializers import AlertaTermicaSerializer, LecturaTemperaturaSerializer
@@ -20,8 +21,21 @@ class LecturaViewSet(viewsets.ModelViewSet):
         usuario = self.request.user
         queryset = LecturaTemperatura.objects.select_related('viaje', 'viaje__camion')
         if usuario.rol == 'CONDUCTOR':
-            queryset = queryset.filter(viaje__conductor__usuario=usuario)
+            queryset = queryset.filter(viaje__in=viajes_del_conductor(usuario))
         return queryset
+
+    def perform_update(self, serializer):
+        self._impedir_alteracion_del_conductor()
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._impedir_alteracion_del_conductor()
+        instance.delete()
+
+    def _impedir_alteracion_del_conductor(self):
+        # Las lecturas son evidencia de la cadena de frío: quien conduce no las altera.
+        if self.request.user.rol == 'CONDUCTOR':
+            raise PermissionDenied('Un conductor no puede modificar ni eliminar lecturas.')
 
     def perform_create(self, serializer):
         viaje = serializer.validated_data['viaje']
@@ -37,6 +51,8 @@ class AlertaTermicaViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = AlertaTermica.objects.select_related('viaje', 'viaje__camion')
+        if self.request.user.rol == 'CONDUCTOR':
+            queryset = queryset.filter(viaje__in=viajes_del_conductor(self.request.user))
         estado = self.request.query_params.get('estado')
         if estado:
             queryset = queryset.filter(estado=estado)
@@ -54,7 +70,8 @@ class ResumenTermicoView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        viajes = viajes_del_conductor(request.user) if request.user.rol == 'CONDUCTOR' else None
         return Response({
-            **resumen_global(),
-            'por_viaje': resumen_por_viaje(),
+            **resumen_global(viajes),
+            'por_viaje': resumen_por_viaje(viajes),
         })

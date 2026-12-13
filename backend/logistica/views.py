@@ -4,7 +4,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.permissions import EsAdministradorUOperaciones
+from core.permissions import EsAdministradorUOperaciones, EsGerencia
 
 from .models import Camion, Carga, Conductor, Ruta, Viaje
 from .serializers import (
@@ -14,12 +14,19 @@ from .serializers import (
     RutaSerializer,
     ViajeSerializer,
 )
+from .services import viajes_del_conductor
 
 
 class CamionViewSet(viewsets.ModelViewSet):
-    queryset = Camion.objects.all().order_by('patente')
     serializer_class = CamionSerializer
     permission_classes = [EsAdministradorUOperaciones]
+
+    def get_queryset(self):
+        usuario = self.request.user
+        queryset = Camion.objects.all().order_by('patente')
+        if usuario.rol == 'CONDUCTOR':
+            return queryset.filter(viajes__in=viajes_del_conductor(usuario)).distinct()
+        return queryset
 
 
 class ConductorViewSet(viewsets.ModelViewSet):
@@ -35,15 +42,27 @@ class ConductorViewSet(viewsets.ModelViewSet):
 
 
 class RutaViewSet(viewsets.ModelViewSet):
-    queryset = Ruta.objects.all().order_by('id')
     serializer_class = RutaSerializer
     permission_classes = [EsAdministradorUOperaciones]
 
+    def get_queryset(self):
+        usuario = self.request.user
+        queryset = Ruta.objects.all().order_by('id')
+        if usuario.rol == 'CONDUCTOR':
+            return queryset.filter(viajes__in=viajes_del_conductor(usuario)).distinct()
+        return queryset
+
 
 class CargaViewSet(viewsets.ModelViewSet):
-    queryset = Carga.objects.all().order_by('id')
     serializer_class = CargaSerializer
     permission_classes = [EsAdministradorUOperaciones]
+
+    def get_queryset(self):
+        usuario = self.request.user
+        queryset = Carga.objects.all().order_by('id')
+        if usuario.rol == 'CONDUCTOR':
+            return queryset.filter(viaje__in=viajes_del_conductor(usuario))
+        return queryset
 
     def perform_destroy(self, instance):
         if instance.viaje and instance.viaje.estado == Viaje.Estado.FINALIZADO:
@@ -59,7 +78,7 @@ class ViajeViewSet(viewsets.ModelViewSet):
         usuario = self.request.user
         queryset = Viaje.objects.select_related('camion', 'conductor', 'ruta').order_by('id')
         if usuario.rol == 'CONDUCTOR':
-            return queryset.filter(conductor__usuario=usuario)
+            return queryset.filter(pk__in=viajes_del_conductor(usuario))
         return queryset
 
     def destroy(self, request, *args, **kwargs):
@@ -74,7 +93,7 @@ class ViajeViewSet(viewsets.ModelViewSet):
 
 
 class DashboardView(APIView):
-    permission_classes = [EsAdministradorUOperaciones]
+    permission_classes = [EsGerencia]
 
     def get(self, request):
         camiones_por_sede = list(

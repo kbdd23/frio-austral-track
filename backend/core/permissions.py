@@ -10,6 +10,12 @@ class EsAdministrador(BasePermission):
         return request.user.is_authenticated and _rol(request.user) == 'ADMINISTRADOR'
 
 
+class EsGerencia(BasePermission):
+    """Panel completo: solo Administrador y Encargado de operaciones."""
+    def has_permission(self, request, view):
+        return request.user.is_authenticated and _rol(request.user) in ('ADMINISTRADOR', 'OPERACIONES')
+
+
 class EsAdministradorUOperaciones(BasePermission):
     """Administrador y Encargado de operaciones gestionan; el resto solo lee."""
     def has_permission(self, request, view):
