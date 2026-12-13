@@ -64,13 +64,13 @@ def evaluar_lectura(lectura):
 
     if temperatura > UMBRAL_ALERTA:
         inicio = inicio_anomalia(lectura.viaje, UMBRAL_ALERTA, lectura.fecha_hora)
-        if inicio and (lectura.fecha_hora - inicio) >= timedelta(minutes=MINUTOS_PERSISTENCIA):
+        if inicio and (lectura.fecha_hora - inicio) > timedelta(minutes=MINUTOS_PERSISTENCIA):
             estado = LecturaTemperatura.Estado.ALERTA
             asegurar_alerta(lectura, AlertaTermica.Tipo.ALERTA, inicio)
 
     if temperatura > UMBRAL_RUPTURA:
         inicio = inicio_anomalia(lectura.viaje, UMBRAL_RUPTURA, lectura.fecha_hora)
-        if inicio and (lectura.fecha_hora - inicio) >= timedelta(minutes=MINUTOS_PERSISTENCIA):
+        if inicio and (lectura.fecha_hora - inicio) > timedelta(minutes=MINUTOS_PERSISTENCIA):
             estado = LecturaTemperatura.Estado.RUPTURA
             asegurar_alerta(lectura, AlertaTermica.Tipo.RUPTURA, inicio)
 

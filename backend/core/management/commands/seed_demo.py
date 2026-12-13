@@ -111,7 +111,7 @@ class Command(BaseCommand):
             serie = [
                 (0, -19), (5, -19.5), (10, -19),
                 (15, -14), (20, -14.5), (25, -14), (30, -14.5), (35, -14),
-                (40, -11), (45, -11.5), (50, -11), (55, -11),
+                (40, -11), (45, -11.5), (50, -11), (55, -11), (60, -11),
             ]
             for minuto, temperatura in serie:
                 lectura = LecturaTemperatura.objects.create(
