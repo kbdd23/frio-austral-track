@@ -54,13 +54,18 @@ def asegurar_alerta(lectura, tipo, inicio):
 
 
 def evaluar_lectura(lectura):
-    """Clasifica la lectura y genera las alertas que correspondan."""
+    """Clasifica la lectura y genera o cierra las alertas que correspondan."""
     temperatura = lectura.temperatura
-    estado = (
-        LecturaTemperatura.Estado.NORMAL
-        if RANGO_MIN <= temperatura <= RANGO_MAX
-        else LecturaTemperatura.Estado.DESVIACION
-    )
+
+    if RANGO_MIN <= temperatura <= RANGO_MAX:
+        # RN-B07: al recuperar el rango normal se cierra la anomalía activa, de modo
+        # que una anomalía posterior pueda generar una nueva alerta.
+        AlertaTermica.objects.filter(
+            viaje=lectura.viaje, estado=AlertaTermica.Estado.ACTIVA
+        ).update(estado=AlertaTermica.Estado.RESUELTA, fecha_resolucion=lectura.fecha_hora)
+        estado = LecturaTemperatura.Estado.NORMAL
+    else:
+        estado = LecturaTemperatura.Estado.DESVIACION
 
     if temperatura > UMBRAL_ALERTA:
         inicio = inicio_anomalia(lectura.viaje, UMBRAL_ALERTA, lectura.fecha_hora)
