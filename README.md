@@ -79,6 +79,38 @@ La interfaz queda disponible en `http://localhost:5173`.
 | `operaciones` | `Ops12345` | Encargado de operaciones |
 | `conductor` | `Conductor123` | Conductor |
 
+## Pruebas automatizadas
+
+El backend incluye 19 pruebas que cubren autenticación, reglas de negocio y evaluación
+térmica.
+
+| Suite | Archivo | Qué verifica |
+|---|---|---|
+| Autenticación | `core/tests.py` | Login JWT, acceso sin token (401) y permisos por rol (403) |
+| Reglas de negocio | `logistica/tests.py` | RN-A01 a RN-A10: patente única, camión no asignable, solapamiento, capacidad, transiciones de estado, inmutabilidad y acceso del conductor |
+| Evaluación térmica | `termico/tests.py` | Rango normal, desviación, 15 minutos exactos, alerta, ruptura, duplicados y cierre de alertas |
+
+### Ejecución con MySQL
+
+```bash
+cd backend
+.venv/bin/python manage.py test
+```
+
+Django crea y destruye una base `test_frio_austral`; el usuario de MySQL debe tener
+permisos para crearla.
+
+### Resultado esperado
+
+```text
+Ran 19 tests in ~51s
+OK
+```
+
+La rama `correcciones-seguridad` incorpora 15 pruebas adicionales de transacciones,
+reglas de carga y permisos (`test_seguridad.py`), junto con `config/settings_test.py`
+para ejecutar las 34 en SQLite en memoria sin depender de MySQL.
+
 ## Endpoints principales
 
 | Método | Ruta | Descripción |
