@@ -8,5 +8,5 @@ __pycache__/
 frontend/node_modules/
 frontend/dist/
 db.sqlite3
-recursos/imagenes_fuente/
+recursos/
 *.log
