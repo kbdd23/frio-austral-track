@@ -84,21 +84,28 @@ def evaluar_lectura(lectura):
     return lectura
 
 
-def resumen_global():
-    agregado = LecturaTemperatura.objects.aggregate(
+def _acotar(queryset, viajes):
+    """Limita a los viajes indicados; `None` significa sin restricción."""
+    return queryset if viajes is None else queryset.filter(viaje__in=viajes)
+
+
+def resumen_global(viajes=None):
+    agregado = _acotar(LecturaTemperatura.objects.all(), viajes).aggregate(
         promedio=Avg('temperatura'), total=Count('id')
     )
+    alertas = _acotar(AlertaTermica.objects.all(), viajes)
     return {
         'temperatura_promedio': float(agregado['promedio']) if agregado['promedio'] is not None else None,
         'lecturas_total': agregado['total'],
-        'alertas_activas': AlertaTermica.objects.filter(estado=AlertaTermica.Estado.ACTIVA).count(),
-        'alertas_total': AlertaTermica.objects.count(),
+        'alertas_activas': alertas.filter(estado=AlertaTermica.Estado.ACTIVA).count(),
+        'alertas_total': alertas.count(),
     }
 
 
-def resumen_por_viaje():
+def resumen_por_viaje(viajes=None):
     return list(
-        LecturaTemperatura.objects.values('viaje_id', 'viaje__camion__patente')
+        _acotar(LecturaTemperatura.objects.all(), viajes)
+        .values('viaje_id', 'viaje__camion__patente')
         .annotate(promedio=Avg('temperatura'), lecturas=Count('id'))
         .order_by('viaje_id')
     )
