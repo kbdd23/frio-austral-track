@@ -1,0 +1,99 @@
+"""Lógica de evaluación térmica.
+
+Reutiliza las reglas del MVP de la Evaluación 3 (modulo_b_termico.py):
+rango normal entre -22 °C y -18 °C, alerta crítica sobre -15 °C y ruptura de
+cadena sobre -12 °C, ambas con persistencia superior a 15 minutos.
+"""
+from datetime import timedelta
+from decimal import Decimal
+
+from django.db.models import Avg, Count
+
+from .models import AlertaTermica, LecturaTemperatura
+
+RANGO_MIN = Decimal('-22.00')
+RANGO_MAX = Decimal('-18.00')
+UMBRAL_ALERTA = Decimal('-15.00')
+UMBRAL_RUPTURA = Decimal('-12.00')
+MINUTOS_PERSISTENCIA = 15
+
+
+def inicio_anomalia(viaje, umbral, fecha_hora):
+    """Primera lectura consecutiva por encima del umbral, hacia atrás en el tiempo."""
+    lecturas = (
+        LecturaTemperatura.objects
+        .filter(viaje=viaje, fecha_hora__lte=fecha_hora)
+        .order_by('-fecha_hora')
+    )
+    inicio = None
+    for lectura in lecturas:
+        if lectura.temperatura > umbral:
+            inicio = lectura.fecha_hora
+        else:
+            break
+    return inicio
+
+
+def asegurar_alerta(lectura, tipo, inicio):
+    """Evita alertas duplicadas para una misma anomalía activa (RN-B07)."""
+    activa = AlertaTermica.objects.filter(
+        viaje=lectura.viaje, tipo=tipo, estado=AlertaTermica.Estado.ACTIVA
+    ).first()
+    if activa:
+        if lectura.temperatura > activa.temperatura_maxima:
+            activa.temperatura_maxima = lectura.temperatura
+            activa.save(update_fields=['temperatura_maxima'])
+        return activa
+    return AlertaTermica.objects.create(
+        viaje=lectura.viaje,
+        tipo=tipo,
+        fecha_inicio=inicio,
+        temperatura_maxima=lectura.temperatura,
+        descripcion=f'Anomalía sostenida desde {inicio:%d-%m-%Y %H:%M}.',
+    )
+
+
+def evaluar_lectura(lectura):
+    """Clasifica la lectura y genera las alertas que correspondan."""
+    temperatura = lectura.temperatura
+    estado = (
+        LecturaTemperatura.Estado.NORMAL
+        if RANGO_MIN <= temperatura <= RANGO_MAX
+        else LecturaTemperatura.Estado.DESVIACION
+    )
+
+    if temperatura > UMBRAL_ALERTA:
+        inicio = inicio_anomalia(lectura.viaje, UMBRAL_ALERTA, lectura.fecha_hora)
+        if inicio and (lectura.fecha_hora - inicio) >= timedelta(minutes=MINUTOS_PERSISTENCIA):
+            estado = LecturaTemperatura.Estado.ALERTA
+            asegurar_alerta(lectura, AlertaTermica.Tipo.ALERTA, inicio)
+
+    if temperatura > UMBRAL_RUPTURA:
+        inicio = inicio_anomalia(lectura.viaje, UMBRAL_RUPTURA, lectura.fecha_hora)
+        if inicio and (lectura.fecha_hora - inicio) >= timedelta(minutes=MINUTOS_PERSISTENCIA):
+            estado = LecturaTemperatura.Estado.RUPTURA
+            asegurar_alerta(lectura, AlertaTermica.Tipo.RUPTURA, inicio)
+
+    lectura.estado = estado
+    lectura.save(update_fields=['estado'])
+    return lectura
+
+
+def resumen_global():
+    agregado = LecturaTemperatura.objects.aggregate(
+        promedio=Avg('temperatura'), total=Count('id')
+    )
+    return {
+        'temperatura_promedio': float(agregado['promedio']) if agregado['promedio'] is not None else None,
+        'lecturas_total': agregado['total'],
+        'alertas_activas': AlertaTermica.objects.filter(estado=AlertaTermica.Estado.ACTIVA).count(),
+        'alertas_total': AlertaTermica.objects.count(),
+    }
+
+
+def resumen_por_viaje():
+    return list(
+        LecturaTemperatura.objects.values('viaje_id', 'viaje__camion__patente')
+        .annotate(promedio=Avg('temperatura'), lecturas=Count('id'))
+        .order_by('viaje_id')
+    )

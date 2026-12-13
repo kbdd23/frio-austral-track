@@ -1,129 +1,109 @@
-# Frío-Austral Track — Prototipo Actividad 3
+# Frío-Austral Track — Evaluación Sumativa N°4
 
-Prototipo en **Python puro** (sin framework web) para la Evaluación Sumativa N°3 de
-Ingeniería de Software. Implementa los dos módulos críticos de la Fase 3 del caso
-de estudio "Frío-Austral Track" y tres controles del OWASP Top 10.
+Sistema web para la gestión logística de Distribuidora Alimenticia Frío-Austral S.A.
+Responde al **Anexo A (Gestión logística y operacional)** de Programación Backend e
+incorpora el **Módulo B de evaluación térmica** exigido por Ingeniería de Software,
+operando sobre una misma base de datos MySQL.
 
-- **Módulo A** — Sincronización Offline-Online y Almacenamiento Local.
-- **Módulo B** — Evaluación Térmica y Alerta Crítica.
-- **Módulo Seguridad** - OWASP TOP 10 con menú interactivo
+## Stack
 
-El enunciado pide "programar/simular" la lógica; por eso no hay interfaz web ni
-app móvil, sino módulos de lógica pura más una demo de consola que reproduce el
-flujo completo de telemetría.
+| Componente | Tecnología |
+|---|---|
+| Backend | Django 5.2 + Django REST Framework |
+| Base de datos | MySQL 8.0 |
+| Autenticación | JWT (`djangorestframework-simplejwt`) |
+| Frontend | React 18 + Vite + Axios |
 
-## Estructura del proyecto
+## Estructura
 
-```
-prototipo/
-├── README.md
-├── requirements.txt
-├── sql/
-│   ├── schema_local.sql    # SQLite del dispositivo móvil (offline)
-│   └── schema_cloud.sql    # MySQL/PostgreSQL del servidor central
-├── src/
-│   ├── config.py           # umbrales, rutas y configuración SMTP
-│   ├── auth.py             # A02 — hash PBKDF2 de credenciales
-│   ├── crypto.py           # A02 — AES-256-GCM (geolocalización)
-│   ├── db_local.py         # acceso SQLite local (A03 — parametrizado)
-│   ├── db_cloud.py         # acceso cloud simulado (A03 — parametrizado)
-│   ├── rbac.py             # A01 — control de acceso por roles
-│   ├── modulo_a_sync.py    # Módulo A — sincronización offline-online
-│   ├── modulo_b_termico.py # Módulo B — umbral crítico y alerta
-│   ├── escenarios.py       # lógica de los flujos (demo y tests)
-│   └── demo.py             # menú interactivo de escenarios
-└── tests/
-    ├── helpers.py
-    ├── test_auth.py
-    ├── test_crypto.py
-    ├── test_flujo_completo.py
-    ├── test_pentest.py
-    ├── test_persistencia.py
-    ├── test_rbac.py
-    ├── test_schema_cloud.py
-    ├── test_sync.py
-    └── test_termico.py
+```text
+backend/
+  config/         settings, urls, wsgi
+  core/           Usuario con roles, JWT, permisos, comando seed_demo
+  logistica/      Camion, Conductor, Ruta, Carga, Viaje y dashboard operacional
+  termico/        LecturaTemperatura, AlertaTermica y evaluación de umbrales
+frontend/
+  src/            App.jsx, api.js, estilos
+  public/img/     Recursos visuales optimizados (WebP)
+iniciar.bat       Arranque automatizado en Windows
+iniciar.sh        Arranque automatizado en Linux / macOS
+recursos/         Imágenes fuente sin optimizar
 ```
 
-## Requisitos
+## Requisitos previos
 
-- Python 3.10 o superior.
-- `cryptography` (única dependencia externa).
+- Python 3.12 o superior
+- Node.js 18 o superior (probado con 24)
+- MySQL 8.0 con una base `frio_austral` y un usuario con permisos sobre ella
+
+## Inicio rápido (automatizado)
+
+El script verifica dependencias, crea el entorno virtual, instala paquetes, aplica
+migraciones, carga datos de prueba y levanta ambos servicios.
+
+- **Windows:** doble clic en `iniciar.bat`
+- **Linux / macOS:** `chmod +x iniciar.sh && ./iniciar.sh`
+
+## Instalación manual
+
+### Backend
 
 ```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env        # ajustar credenciales de MySQL
+python manage.py migrate
+python manage.py seed_demo  # usuarios y datos de demostración
+python manage.py runserver
 ```
 
-## Cómo ejecutar
+La API queda disponible en `http://127.0.0.1:8000/api/`.
+
+### Frontend
 
 ```bash
-# Ejecutar la suite de tests (46 casos)
-python3 -m unittest discover -s tests -v
-
-# Abrir la demo interactiva (ambas formas son válidas)
-python3 -m src.demo
-python3 src/demo.py
+cd frontend
+npm install
+npm run dev
 ```
 
-La demo es un menú de 6 opciones: flujo completo, Módulo A aislado, Módulo B
-aislado, persistencia del temporizador, seguridad OWASP (A01/A02/A03) y
-visualización de la flota. Cada opción recrea sus bases, así que se pueden
-recorrer en cualquier orden.
+La interfaz queda disponible en `http://localhost:5173`.
 
-## Módulo A — Sincronización Offline-Online
+## Usuarios de prueba
 
-`src/modulo_a_sync.py`
-
-- `Red` simula la señal 3G/4G/5G (`hay_conexion()`).
-- `Sincronizador.registrar_lectura()` decide: con red publica y marca
-  `Sincronizado`; sin red almacena `Pendiente de sincronizar` en SQLite local.
-- `Sincronizador.sincronizar_pendientes()` sube la cola al detectar
-  conectividad.
-- **Idempotencia:** cada lectura nace con un `id_evento_local` único generado en
-  origen. El cloud usa `INSERT OR IGNORE` sobre esa clave, de modo que una
-  re-sincronización jamás duplica lecturas.
-
-## Módulo B — Evaluación Térmica y Alerta Crítica
-
-`src/modulo_b_termico.py`
-
-- `EvaluadorTermico.evaluar()` compara contra el umbral crítico (-15°C).
-- Si la anomalía persiste más de 15 minutos, `_disparar_alerta()` gatilla la
-  alerta visual/sonora y el correo de emergencia a Gerencia de Operaciones.
-- **Persistencia del temporizador:** el instante en que comienza la anomalía se
-  guarda en la tabla `EstadoTermico`; si la app se reinicia, el conteo se
-  recupera y no se pierde la ventana de 15 minutos.
-- **Trazabilidad de la alerta:** al disparar se registra una fila en
-  `NotificacionAlerta` (con el `id_registro` que la gatilló y el
-  `inicio_temporizador`).
-- El temporizador se reinicia solo al volver al rango, y no re-dispara mientras
-  la anomalía continúa.
-
-## Mapeo de controles OWASP Top 10
-
-| OWASP 2021 | Control implementado | Dónde |
+| Usuario | Contraseña | Rol |
 |---|---|---|
-| A01 — Broken Access Control | RBAC: conductor ve solo su ruta del día; gerente ve el dashboard. El `id_conductor` se obtiene de la sesión, no del cliente. | `src/rbac.py` |
-| A02 — Cryptographic Failures | Cifrado en reposo de geolocalización con AES-256-GCM; hash salado PBKDF2-HMAC-SHA256 para credenciales. TLS 1.3 declarado para el tránsito. | `src/crypto.py`, `src/auth.py`, `src/db_local.py` |
-| A03 — Injection | Consultas SQL 100% parametrizadas (`?`), sin concatenación de cadenas. | `src/db_local.py`, `src/db_cloud.py` |
+| `admin` | `Admin12345` | Administrador |
+| `operaciones` | `Ops12345` | Encargado de operaciones |
+| `conductor` | `Conductor123` | Conductor |
 
-## Pruebas con mentalidad adversaria
+## Endpoints principales
 
-`tests/test_pentest.py` intenta violar los controles y documenta que fracasan:
-login con contraseña incorrecta, ataque de diccionario, hash no reversible,
-escalada de privilegios (conductor → dashboard), acceso horizontal (gerente →
-ruta de conductor), rol inexistente e inyección SQL vía `id_evento_local`.
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/auth/login/` | Obtener access y refresh JWT |
+| POST | `/api/auth/token/refresh/` | Renovar el access token |
+| CRUD | `/api/camiones/` | Camiones (RF-A01) |
+| CRUD | `/api/conductores/` | Conductores (RF-A02) |
+| CRUD | `/api/rutas/` | Rutas (RF-A03) |
+| CRUD | `/api/cargas/` | Cargas (RF-A04) |
+| CRUD | `/api/viajes/` | Viajes, asignación y seguimiento (RF-A05 a RF-A07) |
+| GET | `/api/dashboard/` | Indicadores operacionales y térmicos (RF-A08) |
+| CRUD | `/api/lecturas/` | Lecturas térmicas con evaluación automática |
+| GET/PATCH | `/api/alertas/` | Alertas térmicas y resolución |
+| GET | `/api/termico/resumen/` | Promedio, total de lecturas y alertas activas |
 
-## Notas de producción
+## Reglas de negocio implementadas
 
-- En producción, `BaseDatosCloud` apuntaría a **PostgreSQL** vía driver con
-  conexión **TLS 1.3**; aquí se simula con otra base SQLite en memoria para que
-  la demo corra sin infraestructura externa.
-- La geolocalización se cifra en reposo con **AES-256-GCM**; como alternativa
-  móvil se menciona **SQLCipher** en el enunciado. Las credenciales se protegen
-  con **hash salado PBKDF2** (no cifrado reversible).
-- El correo de emergencia funciona con **SMTP + STARTTLS**. Si no se configuran
-  variables `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_TO`, el envío se
-  hace en modo *dry-run* (se imprime en consola).
-- La clave de cifrado se inyecta vía variable de entorno `AES_KEY` (base64 de 32
-  bytes); si no existe, se genera una aleatoria en tiempo de ejecución.
+RN-A01 a RN-A10 se validan en el backend: identificación única de vehículos, vehículos
+fuera de servicio no asignables, no solapamiento de conductor y camión, capacidad máxima
+de carga, secuencia de estados del viaje, inmutabilidad de viajes finalizados, acceso del
+conductor solo a sus viajes e indicadores calculados desde la base de datos.
+
+## Módulo térmico (Ingeniería de Software)
+
+Réplica de la lógica del prototipo de la Evaluación 3: rango normal entre −22 °C y −18 °C,
+alerta crítica cuando la temperatura supera −15 °C durante más de 15 minutos y ruptura de
+cadena cuando supera −12 °C durante más de 15 minutos, sin duplicar alertas activas.

@@ -1,0 +1,11 @@
+# Python 3.12 — backend Frío-Austral Track
+# Instalación: pip install -r requirements.txt
+asgiref==3.13.0
+Django==5.2.20
+django-cors-headers==4.9.0
+djangorestframework==3.18.3
+djangorestframework_simplejwt==5.5.1
+PyJWT==2.15.1
+PyMySQL==1.2.4
+python-dotenv==1.2.4
+sqlparse==0.6.1
