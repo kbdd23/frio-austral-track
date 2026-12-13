@@ -1,4 +1,4 @@
-docs/
+/docs/
 .bitacoraPersonal.md
 backend/.venv/
 backend/.env
