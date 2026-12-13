@@ -81,14 +81,16 @@ La interfaz queda disponible en `http://localhost:5173`.
 
 ## Pruebas automatizadas
 
-El backend incluye 19 pruebas que cubren autenticación, reglas de negocio y evaluación
-térmica.
+El backend incluye 34 pruebas que cubren autenticación, reglas de negocio, evaluación
+térmica y criterios de seguridad.
 
-| Suite | Archivo | Qué verifica |
-|---|---|---|
-| Autenticación | `core/tests.py` | Login JWT, acceso sin token (401) y permisos por rol (403) |
-| Reglas de negocio | `logistica/tests.py` | RN-A01 a RN-A10: patente única, camión no asignable, solapamiento, capacidad, transiciones de estado, inmutabilidad y acceso del conductor |
-| Evaluación térmica | `termico/tests.py` | Rango normal, desviación, 15 minutos exactos, alerta, ruptura, duplicados y cierre de alertas |
+| Suite | Archivo | Pruebas | Qué verifica |
+|---|---|---|---|
+| Autenticación | `core/tests.py` | 3 | Login JWT, acceso sin token (401) y permisos por rol (403) |
+| Reglas de negocio | `logistica/tests.py` | 8 | RN-A01 a RN-A10: patente única, camión no asignable, solapamiento, capacidad, transiciones de estado, inmutabilidad y acceso del conductor |
+| Evaluación térmica | `termico/tests.py` | 8 | Rango normal, desviación, 15 minutos exactos, alerta, ruptura, duplicados y cierre de alertas |
+| Seguridad y transacciones | `logistica/test_seguridad.py` | 9 | Viaje rechazado sin rastro, capacidad por el endpoint de cargas, cargas de viajes finalizados y ruta del día |
+| Seguridad térmica | `termico/test_seguridad.py` | 6 | Conductor sin permiso para alterar lecturas y resumen acotado a su ruta |
 
 ### Ejecución con MySQL
 
@@ -100,16 +102,21 @@ cd backend
 Django crea y destruye una base `test_frio_austral`; el usuario de MySQL debe tener
 permisos para crearla.
 
+### Ejecución rápida con SQLite
+
+```bash
+cd backend
+.venv/bin/python manage.py test --settings=config.settings_test
+```
+
+`config/settings_test.py` usa SQLite en memoria y un hasher liviano, sin tocar MySQL.
+
 ### Resultado esperado
 
 ```text
-Ran 19 tests in ~51s
+Ran 34 tests in ~51s
 OK
 ```
-
-La rama `correcciones-seguridad` incorpora 15 pruebas adicionales de transacciones,
-reglas de carga y permisos (`test_seguridad.py`), junto con `config/settings_test.py`
-para ejecutar las 34 en SQLite en memoria sin depender de MySQL.
 
 ## Endpoints principales
 
