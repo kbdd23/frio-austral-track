@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import serializers
 
 from .models import Camion, Carga, Conductor, Ruta, Viaje
@@ -29,6 +30,26 @@ class CargaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Carga
         fields = '__all__'
+
+    def validate(self, attrs):
+        """Aplica RN-A04 y RN-A07 también cuando la carga se gestiona por /api/cargas/."""
+        actual = self.instance.viaje if self.instance else None
+        nuevo = attrs.get('viaje', actual)
+        cerrados = (Viaje.Estado.FINALIZADO, Viaje.Estado.CANCELADO)
+        if actual and actual.estado == Viaje.Estado.FINALIZADO:
+            raise serializers.ValidationError('La carga pertenece a un viaje finalizado (RN-A07).')
+        if nuevo and nuevo != actual and nuevo.estado in cerrados:
+            raise serializers.ValidationError('No se asignan cargas a un viaje finalizado o cancelado.')
+        if nuevo:
+            peso = attrs.get('peso_kg', self.instance.peso_kg if self.instance else 0)
+            otras = nuevo.cargas.exclude(pk=self.instance.pk if self.instance else None)
+            total = sum((carga.peso_kg for carga in otras), peso)
+            if total > nuevo.camion.capacidad_carga_kg:
+                raise serializers.ValidationError(
+                    f'El peso total ({total} kg) supera la capacidad del camión '
+                    f'({nuevo.camion.capacidad_carga_kg} kg).'
+                )
+        return attrs
 
 
 class ViajeSerializer(serializers.ModelSerializer):
@@ -92,6 +113,8 @@ class ViajeSerializer(serializers.ModelSerializer):
         self._validar_transicion(attrs)
         return attrs
 
+    # Las reglas se validan después de guardar: la transacción deshace todo si fallan.
+    @transaction.atomic
     def create(self, validated_data):
         cargas = validated_data.pop('carga_ids', [])
         viaje = Viaje(**validated_data)
@@ -100,6 +123,7 @@ class ViajeSerializer(serializers.ModelSerializer):
         self._validar_reglas(viaje)
         return viaje
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         cargas = validated_data.pop('carga_ids', None)
         for atributo, valor in validated_data.items():

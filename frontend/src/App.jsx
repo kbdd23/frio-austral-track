@@ -783,6 +783,8 @@ function RutaProtegida({ children }) {
 }
 
 function PaginaDashboard() {
+  // El panel es solo para gerencia; la API responde 403 al conductor.
+  if (usuarioActual()?.rol === 'CONDUCTOR') return <Navigate to="/viajes" replace />
   return <RutaProtegida><Layout titulo="Panel de Operaciones" subtitulo="Monitoreo en tiempo real de la flota"><Dashboard /></Layout></RutaProtegida>
 }
 
@@ -796,7 +798,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/" element={<RutaProtegida><Layout titulo="Panel de Operaciones" subtitulo="Monitoreo en tiempo real de la flota"><Dashboard /></Layout></RutaProtegida>} />
+        <Route path="/" element={<PaginaDashboard />} />
         <Route path="/dashboard" element={<PaginaDashboard />} />
         <Route path="/temperaturas" element={<RutaProtegida><Layout titulo="Monitoreo térmico" subtitulo="Módulo B · Lecturas y alertas de cadena de frío"><Termico /></Layout></RutaProtegida>} />
         {RECURSOS.map((r) => (
