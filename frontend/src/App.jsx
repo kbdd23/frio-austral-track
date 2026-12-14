@@ -36,7 +36,7 @@ const RECURSOS = [
     { nombre: 'conductor', tipo: 'relacion', recurso: 'conductores' },
     { nombre: 'ruta', tipo: 'relacion', recurso: 'rutas' },
     { nombre: 'estado', tipo: 'lista', opciones: ESTADOS_VIAJE },
-    { nombre: 'fecha_programada' },
+    { nombre: 'fecha_programada', tipo: 'fecha' },
   ]},
 ]
 
@@ -195,7 +195,20 @@ const SEDE_POSICION = {
   'Punta Arenas': { x: 58, y: 24 },
 }
 
-function MapaFlota({ camiones, lecturas, onSeleccionar }) {
+const DESTINO_POSICION = {
+  'Hotel del Sur': { x: 50, y: 38 },
+  Santiago: { x: 62, y: 22 },
+  'Supermercados Sur': { x: 45, y: 60 },
+  Castro: { x: 27, y: 63 },
+  'Puerto Montt': { x: 38, y: 46 },
+  'Punta Arenas': { x: 58, y: 24 },
+}
+
+function posicionDestino(nombre) {
+  return DESTINO_POSICION[nombre] || { x: 55, y: 35 }
+}
+
+function MapaFlota({ camiones, lecturas, viajes = [], seleccionadoId, onSeleccionar }) {
   const [desplazamiento, setDesplazamiento] = useState(0)
   const [zoom, setZoom] = useState(1)
 
@@ -227,10 +240,29 @@ function MapaFlota({ camiones, lecturas, onSeleccionar }) {
     setZoom((valor) => Math.min(3, Math.max(1, Number((valor + delta).toFixed(1)))))
   }
 
+  const viajesActivos = (viajes || []).filter((viaje) => ['Programado', 'En Curso'].includes(viaje.estado))
+
   return (
     <div className="mapa-flota">
       <div className="mapa-escena" style={{ transform: `scale(${zoom})` }}>
         <img className="mapa-fondo" src="/img/mapa-region.webp" alt="Mapa de la Región de Los Lagos y Aysén" />
+        <svg className="mapa-rutas" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {viajesActivos.map((viaje) => {
+            const camion = (camiones || []).find((item) => item.patente === viaje.camion_nombre)
+            if (!camion) return null
+            const origen = posiciones[camion.id] || SEDE_POSICION[camion.sede] || { x: 40, y: 50 }
+            const destino = posicionDestino(viaje.ruta_nombre)
+            const activa = seleccionadoId === camion.id
+            return (
+              <g key={viaje.id}>
+                <line x1={origen.x} y1={origen.y} x2={destino.x} y2={destino.y}
+                  className={`ruta ${activa ? 'activa' : ''}`} />
+                <circle cx={destino.x} cy={destino.y} r={activa ? 1.4 : 0.9}
+                  className={`destino ${activa ? 'activa' : ''}`} />
+              </g>
+            )
+          })}
+        </svg>
         {camiones.map((camion) => {
           const base = posiciones[camion.id] || { x: 40, y: 50 }
           const enRuta = camion.estado === 'En Ruta'
@@ -315,6 +347,7 @@ function Dashboard() {
   const [viajes, setViajes] = useState([])
   const [camiones, setCamiones] = useState([])
   const [lecturas, setLecturas] = useState([])
+  const [rutas, setRutas] = useState([])
   const [seleccionado, setSeleccionado] = useState(null)
   const [error, setError] = useState('')
 
@@ -324,6 +357,7 @@ function Dashboard() {
     api.get('/viajes/').then((r) => setViajes(r.data)).catch(() => {})
     api.get('/camiones/').then((r) => setCamiones(r.data)).catch(() => {})
     api.get('/lecturas/').then((r) => setLecturas(r.data)).catch(() => {})
+    api.get('/rutas/').then((r) => setRutas(r.data)).catch(() => {})
   }, [])
 
   if (error) return <p className="error">{error}</p>
@@ -351,7 +385,8 @@ function Dashboard() {
 
       <div className="panel" style={{ marginBottom: '1rem' }}>
         <h3>Ubicación de la flota <span className="contador">· simulación en vivo</span></h3>
-        <MapaFlota camiones={camiones} lecturas={lecturas} onSeleccionar={setSeleccionado} />
+        <MapaFlota camiones={camiones} lecturas={lecturas} viajes={viajes} rutas={rutas}
+          seleccionadoId={seleccionado?.id} onSeleccionar={setSeleccionado} />
       </div>
       {seleccionado && (
         <DrawerCamion camion={seleccionado} lecturas={lecturas} viajes={viajes}
@@ -445,10 +480,17 @@ function Crud({ recurso }) {
   const [editando, setEditando] = useState(null)
   const [drawerAbierto, setDrawerAbierto] = useState(false)
   const [campoLibre, setCampoLibre] = useState(null)
+  const [cargasSeleccionadas, setCargasSeleccionadas] = useState([])
   const [error, setError] = useState([])
 
   function vacio() {
-    return Object.fromEntries(definicion.campos.map((c) => [c.nombre, c.tipo === 'booleano' ? false : '']))
+    const base = Object.fromEntries(definicion.campos.map((c) => [c.nombre, c.tipo === 'booleano' ? false : '']))
+    if (recurso === 'viajes') {
+      base.estado = 'Programado'
+      const ahora = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+      base.fecha_programada = ahora.toISOString().slice(0, 16)
+    }
+    return base
   }
 
   async function cargar() {
@@ -459,6 +501,7 @@ function Crud({ recurso }) {
     cargar()
     async function cargarRelaciones() {
       const fuentes = [...new Set(definicion.campos.filter((c) => c.tipo === 'relacion').map((c) => c.recurso))]
+      if (recurso === 'viajes') fuentes.push('cargas')
       const pares = await Promise.all(fuentes.map(async (nombre) => {
         try { return [nombre, (await api.get(`/${nombre}/`)).data] } catch { return [nombre, []] }
       }))
@@ -486,13 +529,18 @@ function Crud({ recurso }) {
     setEditando(null)
     setForm(vacio())
     setCampoLibre(null)
+    setCargasSeleccionadas([])
     setError([])
     setDrawerAbierto(true)
   }
 
   function editar(item) {
     setEditando(item.id)
-    setForm(Object.fromEntries(definicion.campos.map((c) => [c.nombre, item[c.nombre] ?? ''])))
+    setForm(Object.fromEntries(definicion.campos.map((c) => {
+      const valor = item[c.nombre] ?? ''
+      return [c.nombre, c.tipo === 'fecha' && valor ? String(valor).slice(0, 16) : valor]
+    })))
+    setCargasSeleccionadas((item.cargas || []).map((carga) => carga.id))
     setCampoLibre(null)
     setError([])
     setDrawerAbierto(true)
@@ -502,6 +550,7 @@ function Crud({ recurso }) {
     setDrawerAbierto(false)
     setEditando(null)
     setCampoLibre(null)
+    setCargasSeleccionadas([])
     setForm(vacio())
   }
 
@@ -529,6 +578,7 @@ function Crud({ recurso }) {
       if (campo.tipo === 'numero' || campo.tipo === 'relacion') valor = Number(valor)
       payload[campo.nombre] = valor
     }
+    if (recurso === 'viajes') payload.carga_ids = cargasSeleccionadas
     try {
       if (editando) await api.put(`/${recurso}/${editando}/`, payload)
       else await api.post(`/${recurso}/`, payload)
@@ -555,6 +605,9 @@ function Crud({ recurso }) {
   const rutaElegida = recurso === 'viajes' && form.ruta
     ? (relaciones.rutas || []).find((ruta) => ruta.id === Number(form.ruta))
     : null
+  const pesoSeleccionado = (relaciones.cargas || [])
+    .filter((carga) => cargasSeleccionadas.includes(carga.id))
+    .reduce((total, carga) => total + Number(carga.peso_kg), 0)
 
   return (
     <>
@@ -615,6 +668,12 @@ function Crud({ recurso }) {
                       onChange={(e) => cambiar(c.nombre, e.target.checked)} /> {ETIQUETAS[c.nombre] || c.nombre}</label>
                   )
                 }
+                if (c.tipo === 'fecha') {
+                  return (
+                    <input key={c.nombre} type="datetime-local" value={form[c.nombre] ?? ''}
+                      onChange={(e) => cambiar(c.nombre, e.target.value)} />
+                  )
+                }
                 if (c.tipo === 'relacion') {
                   return (
                     <select key={c.nombre} value={form[c.nombre] ?? ''}
@@ -656,8 +715,28 @@ function Crud({ recurso }) {
                   </span>
                 )
               })}
+              {recurso === 'viajes' && (
+                <div className="cargas-viaje">
+                  <strong>Cargas del viaje</strong>
+                  <span className="ayuda">Selecciona al menos una carga para poder iniciar el viaje.</span>
+                  {(relaciones.cargas || [])
+                    .filter((carga) => !carga.viaje || cargasSeleccionadas.includes(carga.id))
+                    .map((carga) => (
+                      <label key={carga.id}>
+                        <input type="checkbox" checked={cargasSeleccionadas.includes(carga.id)}
+                          onChange={(e) => setCargasSeleccionadas((actuales) => (
+                            e.target.checked ? [...actuales, carga.id] : actuales.filter((id) => id !== carga.id)
+                          ))} />
+                        {carga.tipo_producto} · {carga.peso_kg} kg · {carga.cliente_destinatario}
+                      </label>
+                    ))}
+                </div>
+              )}
               {camionElegido && (
                 <p className="ayuda">Camión {camionElegido.patente}: capacidad {camionElegido.capacidad_carga_kg} kg · sede {camionElegido.sede} · {camionElegido.estado}</p>
+              )}
+              {recurso === 'viajes' && cargasSeleccionadas.length > 0 && (
+                <p className="ayuda">Peso seleccionado: {pesoSeleccionado.toFixed(0)} kg{camionElegido ? ` de ${camionElegido.capacidad_carga_kg} kg de capacidad` : ''}</p>
               )}
               {rutaElegida && (
                 <p className="ayuda">Ruta {rutaElegida.origen} → {rutaElegida.destino}: {rutaElegida.distancia_km} km · {rutaElegida.duracion_min} min</p>
