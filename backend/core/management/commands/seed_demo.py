@@ -142,6 +142,63 @@ class Command(BaseCommand):
                 )
                 evaluar_lectura(lectura)
 
+        # Viajes adicionales con cargas para la demostración
+        conductores_extra = [
+            ('conductor2', 'María', 'Soto', 'LIC-200', Camion.Sede.CASTRO),
+            ('conductor3', 'Pedro', 'Muñoz', 'LIC-300', Camion.Sede.PUERTO_MONTT),
+            ('conductor4', 'Camila', 'Rojas', 'LIC-400', Camion.Sede.PUNTA_ARENAS),
+            ('conductor5', 'Luis', 'Fuentes', 'LIC-500', Camion.Sede.CASTRO),
+        ]
+        cargas_extra = [
+            ('Mejillones premium', 150, 2500, 'Supermercados Sur'),
+            ('Reineta fresca', 100, 1500, 'Hotel del Sur'),
+            ('Congrio dorado', 80, 1200, 'Supermercados Sur'),
+            ('Machas', 40, 600, 'Hotel del Sur'),
+        ]
+        viajes_extra = [
+            ('FL-01', 'conductor2', ruta2, Viaje.Estado.PROGRAMADO, 'Mejillones premium'),
+            ('FL-03', 'conductor3', ruta1, Viaje.Estado.EN_CURSO, 'Reineta fresca'),
+            ('FL-04', 'conductor4', ruta2, Viaje.Estado.FINALIZADO, 'Congrio dorado'),
+            ('FL-08', 'conductor5', ruta1, Viaje.Estado.PROGRAMADO, 'Machas'),
+        ]
+
+        for username, nombre, apellido, licencia, sede in conductores_extra:
+            usuario_extra, _ = Usuario.objects.get_or_create(
+                username=username, defaults={
+                    'email': f'{username}@frio-austral.cl', 'rol': 'CONDUCTOR',
+                    'first_name': nombre, 'last_name': apellido,
+                }
+            )
+            usuario_extra.set_password('Conductor123')
+            usuario_extra.save()
+            Conductor.objects.get_or_create(
+                usuario=usuario_extra,
+                defaults={'licencia': licencia, 'sede': sede, 'disponibilidad': True},
+            )
+
+        for tipo, cantidad, peso, cliente in cargas_extra:
+            Carga.objects.get_or_create(
+                tipo_producto=tipo, defaults={
+                    'cantidad': cantidad, 'peso_kg': peso,
+                    'cliente_destinatario': cliente,
+                    'condiciones_conservacion': '-22 a -18 °C',
+                }
+            )
+
+        for patente, username, ruta, estado, tipo in viajes_extra:
+            camion_extra = Camion.objects.filter(patente=patente).first()
+            conductor_extra = Conductor.objects.filter(usuario__username=username).first()
+            carga_extra = Carga.objects.filter(tipo_producto=tipo).first()
+            if not (camion_extra and conductor_extra and carga_extra):
+                continue
+            viaje_extra, _ = Viaje.objects.get_or_create(
+                camion=camion_extra, conductor=conductor_extra, ruta=ruta,
+                defaults={'estado': estado, 'fecha_programada': timezone.now()},
+            )
+            if viaje_extra.cargas.count() == 0:
+                carga_extra.viaje = viaje_extra
+                carga_extra.save(update_fields=['viaje'])
+
         self.stdout.write(self.style.SUCCESS(
             'Usuarios y datos demo listos. '
             'admin/Admin12345, operaciones/Ops12345, conductor/Conductor123'
