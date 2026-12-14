@@ -342,12 +342,126 @@ function DrawerCamion({ camion, lecturas, viajes, onCerrar }) {
   )
 }
 
+function DrawerKpi({ tipo, camiones, viajes, lecturas, alertas, onCerrar }) {
+  const titulos = {
+    camiones: 'Camiones en flota',
+    disponibles: 'Camiones disponibles',
+    programados: 'Viajes programados',
+    enCurso: 'Viajes en curso y cerrados',
+    temperatura: 'Resumen térmico',
+    alertas: 'Alertas térmicas activas',
+  }
+
+  let contenido = null
+  if (tipo === 'camiones' || tipo === 'disponibles') {
+    const lista = tipo === 'disponibles' ? camiones.filter((camion) => camion.estado === 'Disponible') : camiones
+    contenido = (
+      <table>
+        <thead><tr><th>Patente</th><th>Sede</th><th>Estado</th><th>Capacidad</th></tr></thead>
+        <tbody>
+          {lista.map((camion) => (
+            <tr key={camion.id}>
+              <td>{camion.patente}</td>
+              <td>{camion.sede}</td>
+              <td><span className={`badge ${ESTADOS[camion.estado] || 'gris'}`}>{camion.estado}</span></td>
+              <td>{camion.capacidad_carga_kg} kg</td>
+            </tr>
+          ))}
+          {lista.length === 0 && <tr><td colSpan={4}>Sin camiones</td></tr>}
+        </tbody>
+      </table>
+    )
+  } else if (tipo === 'programados' || tipo === 'enCurso') {
+    const lista = viajes.filter((viaje) => (
+      tipo === 'programados' ? viaje.estado === 'Programado' : ['En Curso', 'Finalizado'].includes(viaje.estado)
+    ))
+    contenido = (
+      <table>
+        <thead><tr><th>#</th><th>Camión</th><th>Ruta</th><th>Estado</th><th>Peso</th></tr></thead>
+        <tbody>
+          {lista.map((viaje) => (
+            <tr key={viaje.id}>
+              <td>{viaje.id}</td>
+              <td>{viaje.camion_nombre}</td>
+              <td>{viaje.ruta_nombre}</td>
+              <td><span className={`badge ${ESTADOS[viaje.estado] || 'gris'}`}>{viaje.estado}</span></td>
+              <td>{viaje.peso_total} kg</td>
+            </tr>
+          ))}
+          {lista.length === 0 && <tr><td colSpan={5}>Sin viajes</td></tr>}
+        </tbody>
+      </table>
+    )
+  } else if (tipo === 'alertas') {
+    const activas = alertas.filter((alerta) => alerta.estado === 'Activa')
+    contenido = (
+      <table>
+        <thead><tr><th>Tipo</th><th>Camión</th><th>Máx.</th><th>Inicio</th></tr></thead>
+        <tbody>
+          {activas.map((alerta) => (
+            <tr key={alerta.id}>
+              <td><span className={`badge ${ESTADOS_ALERTA[alerta.tipo] || 'rojo'}`}>{alerta.tipo}</span></td>
+              <td>{alerta.camion_patente}</td>
+              <td>{Number(alerta.temperatura_maxima).toFixed(1)} °C</td>
+              <td>{new Date(alerta.fecha_inicio).toLocaleString('es-CL')}</td>
+            </tr>
+          ))}
+          {activas.length === 0 && <tr><td colSpan={4}>Sin alertas activas</td></tr>}
+        </tbody>
+      </table>
+    )
+  } else if (tipo === 'temperatura') {
+    const porViaje = {}
+    lecturas.forEach((lectura) => {
+      if (!porViaje[lectura.viaje]) {
+        porViaje[lectura.viaje] = { viaje: lectura.viaje, camion: lectura.camion_patente, total: 0, suma: 0 }
+      }
+      porViaje[lectura.viaje].total += 1
+      porViaje[lectura.viaje].suma += Number(lectura.temperatura)
+    })
+    const lista = Object.values(porViaje)
+    contenido = (
+      <>
+        <p className="ayuda">Total de lecturas: {lecturas.length}</p>
+        <table>
+          <thead><tr><th>Viaje</th><th>Camión</th><th>Lecturas</th><th>Promedio</th></tr></thead>
+          <tbody>
+            {lista.map((fila) => (
+              <tr key={fila.viaje}>
+                <td>{fila.viaje}</td>
+                <td>{fila.camion}</td>
+                <td>{fila.total}</td>
+                <td>{Number(fila.suma / fila.total).toFixed(1)} °C</td>
+              </tr>
+            ))}
+            {lista.length === 0 && <tr><td colSpan={4}>Sin lecturas</td></tr>}
+          </tbody>
+        </table>
+      </>
+    )
+  }
+
+  return (
+    <div className="drawer-fondo" onClick={onCerrar}>
+      <aside className="drawer" onClick={(evento) => evento.stopPropagation()}>
+        <header>
+          <h3>{titulos[tipo]}</h3>
+          <button className="cerrar" onClick={onCerrar} type="button">×</button>
+        </header>
+        {contenido}
+      </aside>
+    </div>
+  )
+}
+
 function Dashboard() {
   const [datos, setDatos] = useState(null)
   const [viajes, setViajes] = useState([])
   const [camiones, setCamiones] = useState([])
   const [lecturas, setLecturas] = useState([])
   const [rutas, setRutas] = useState([])
+  const [alertas, setAlertas] = useState([])
+  const [drawerKpi, setDrawerKpi] = useState(null)
   const [seleccionado, setSeleccionado] = useState(null)
   const [error, setError] = useState('')
 
@@ -358,28 +472,29 @@ function Dashboard() {
     api.get('/camiones/').then((r) => setCamiones(r.data)).catch(() => {})
     api.get('/lecturas/').then((r) => setLecturas(r.data)).catch(() => {})
     api.get('/rutas/').then((r) => setRutas(r.data)).catch(() => {})
+    api.get('/alertas/').then((r) => setAlertas(r.data)).catch(() => {})
   }, [])
 
   if (error) return <p className="error">{error}</p>
   if (!datos) return <p>Cargando…</p>
 
   const kpis = [
-    ['azul', 'camion', datos.camiones_total, 'Camiones en flota'],
-    ['verde', 'mapa', datos.camiones_disponibles, 'Disponibles'],
-    ['morado', 'ruta', datos.viajes_programados, 'Viajes programados'],
-    ['ambar', 'caja', datos.viajes_en_curso + datos.viajes_finalizados, 'Viajes en curso y cerrados'],
-    ['verde', 'frio', datos.temperatura_promedio != null ? `${Number(datos.temperatura_promedio).toFixed(1)} °C` : '—', 'Temperatura promedio'],
-    ['rojo', 'frio', datos.alertas_activas, 'Alertas térmicas activas'],
+    ['azul', 'camion', datos.camiones_total, 'Camiones en flota', 'camiones'],
+    ['verde', 'mapa', datos.camiones_disponibles, 'Disponibles', 'disponibles'],
+    ['morado', 'ruta', datos.viajes_programados, 'Viajes programados', 'programados'],
+    ['ambar', 'caja', datos.viajes_en_curso + datos.viajes_finalizados, 'Viajes en curso y cerrados', 'enCurso'],
+    ['verde', 'frio', datos.temperatura_promedio != null ? `${Number(datos.temperatura_promedio).toFixed(1)} °C` : '—', 'Temperatura promedio', 'temperatura'],
+    ['rojo', 'frio', datos.alertas_activas, 'Alertas térmicas activas', 'alertas'],
   ]
 
   return (
     <>
       <div className="tarjetas">
-        {kpis.map(([color, icono, valor, etiqueta]) => (
-          <div className="tarjeta" key={etiqueta}>
+        {kpis.map(([color, icono, valor, etiqueta, clave]) => (
+          <button type="button" className="tarjeta tarjeta-boton" key={etiqueta} onClick={() => setDrawerKpi(clave)}>
             <div className={`icono ${color}`}><Icono nombre={icono} tamano={22} /></div>
             <div><strong>{valor}</strong><span>{etiqueta}</span></div>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -391,6 +506,10 @@ function Dashboard() {
       {seleccionado && (
         <DrawerCamion camion={seleccionado} lecturas={lecturas} viajes={viajes}
           onCerrar={() => setSeleccionado(null)} />
+      )}
+      {drawerKpi && (
+        <DrawerKpi tipo={drawerKpi} camiones={camiones} viajes={viajes} lecturas={lecturas}
+          alertas={alertas} onCerrar={() => setDrawerKpi(null)} />
       )}
 
       <div className="paneles">
