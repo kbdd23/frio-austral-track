@@ -174,7 +174,7 @@ td button.resolver { background: var(--verde-bg); color: #166534; border-color: 
 .mapa-rutas .destino { fill: rgba(255,255,255,.9); stroke: #2563eb; stroke-width: .35; }
 .mapa-rutas .destino.activa { fill: #2563eb; }
 
-.cargas-viaje { display: flex; flex-direction: column; gap: .35rem; border: 1px solid var(--borde); border-radius: 8px; padding: .6rem; max-height: 180px; overflow-y: auto; }
+.cargas-viaje { display: flex; flex-direction: column; gap: .4rem; border: 2px solid #111827; border-radius: 14px; padding: .75rem .85rem; max-height: 210px; overflow-y: auto; background: #fff; }
 .cargas-viaje strong { font-size: .84rem; }
 .cargas-viaje .ayuda { margin: 0; }
 .cargas-viaje label { display: flex; align-items: center; gap: .4rem; font-size: .8rem; }
