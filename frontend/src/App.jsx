@@ -127,7 +127,6 @@ function Login() {
       <form onSubmit={enviar}>
         <div className="logo"><img className="logo-imagen" src="/img/logo.webp" alt="" /> Frío-Austral <span>Track</span></div>
         <p className="sub">Plataforma de gestión logística</p>
-        <img className="login-imagen" src="/img/camion-hero.webp" alt="Camión refrigerado en la Carretera Austral" />
         <input placeholder="Usuario" value={credenciales.username}
           onChange={(e) => setCredenciales({ ...credenciales, username: e.target.value })} />
         <input type="password" placeholder="Contraseña" value={credenciales.password}
