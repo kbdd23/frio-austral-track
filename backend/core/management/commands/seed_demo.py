@@ -62,6 +62,27 @@ class Command(BaseCommand):
             }
         )
 
+        # Flota completa de 35 camiones distribuida en las tres sedes
+        sedes = [Camion.Sede.PUERTO_MONTT, Camion.Sede.CASTRO, Camion.Sede.PUNTA_ARENAS]
+        estados = [
+            Camion.Estado.DISPONIBLE, Camion.Estado.DISPONIBLE, Camion.Estado.EN_RUTA,
+            Camion.Estado.DISPONIBLE, Camion.Estado.MANTENCION, Camion.Estado.DISPONIBLE,
+            Camion.Estado.FUERA_SERVICIO,
+        ]
+        numero = 0
+        while Camion.objects.count() < 35:
+            numero += 1
+            sede = sedes[(numero - 1) % len(sedes)]
+            Camion.objects.get_or_create(
+                patente=f'FL-{numero:02d}',
+                defaults={
+                    'caracteristicas': f'Camión refrigerado {10 + (numero % 6)} m³',
+                    'capacidad_carga_kg': 5000 + (numero % 5) * 500,
+                    'sede': sede,
+                    'estado': estados[(numero - 1) % len(estados)],
+                },
+            )
+
         conductor, _ = Conductor.objects.get_or_create(
             usuario=conductor_usuario, defaults={
                 'licencia': 'LIC-12345', 'sede': Camion.Sede.PUERTO_MONTT,
