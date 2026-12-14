@@ -599,6 +599,8 @@ function Crud({ recurso }) {
   const [drawerAbierto, setDrawerAbierto] = useState(false)
   const [campoLibre, setCampoLibre] = useState(null)
   const [cargasSeleccionadas, setCargasSeleccionadas] = useState([])
+  const [mostrarNuevaCarga, setMostrarNuevaCarga] = useState(false)
+  const [nuevaCarga, setNuevaCarga] = useState({ tipo_producto: '', peso_kg: '', cliente_destinatario: '' })
   const [error, setError] = useState([])
 
   function vacio() {
@@ -714,6 +716,30 @@ function Crud({ recurso }) {
     try { await api.delete(`/${recurso}/${item.id}/`); cargar() } catch (err) {
       const errores = formatearErrores(err.response?.data)
       setError(errores.length ? errores : ['No se pudo eliminar'])
+    }
+  }
+
+  async function crearCargaRapida() {
+    setError([])
+    if (!nuevaCarga.tipo_producto || !nuevaCarga.peso_kg) {
+      setError(['Indica al menos el producto y el peso para crear la carga.'])
+      return
+    }
+    try {
+      const { data } = await api.post('/cargas/', {
+        tipo_producto: nuevaCarga.tipo_producto,
+        cantidad: 1,
+        peso_kg: Number(nuevaCarga.peso_kg),
+        cliente_destinatario: nuevaCarga.cliente_destinatario || 'Cliente por definir',
+        condiciones_conservacion: '-22 a -18 °C',
+      })
+      setRelaciones((prev) => ({ ...prev, cargas: [...(prev.cargas || []), data] }))
+      setCargasSeleccionadas((actuales) => [...actuales, data.id])
+      setNuevaCarga({ tipo_producto: '', peso_kg: '', cliente_destinatario: '' })
+      setMostrarNuevaCarga(false)
+    } catch (err) {
+      const errores = formatearErrores(err.response?.data)
+      setError(errores.length ? errores : [err.message])
     }
   }
 
@@ -836,18 +862,40 @@ function Crud({ recurso }) {
               {recurso === 'viajes' && (
                 <div className="cargas-viaje">
                   <strong>Cargas del viaje</strong>
-                  <span className="ayuda">Selecciona al menos una carga para poder iniciar el viaje.</span>
-                  {(relaciones.cargas || [])
-                    .filter((carga) => !carga.viaje || cargasSeleccionadas.includes(carga.id))
-                    .map((carga) => (
-                      <label key={carga.id}>
-                        <input type="checkbox" checked={cargasSeleccionadas.includes(carga.id)}
+                  <span className="ayuda">Marca las cargas que llevará este viaje. Necesita al menos una para poder iniciar.</span>
+                  {(relaciones.cargas || []).map((carga) => {
+                    const seleccionada = cargasSeleccionadas.includes(carga.id)
+                    const enOtroViaje = carga.viaje && !seleccionada
+                    return (
+                      <label key={carga.id} className={enOtroViaje ? 'carga-ocupada' : ''}>
+                        <input type="checkbox" checked={seleccionada} disabled={!!enOtroViaje}
                           onChange={(e) => setCargasSeleccionadas((actuales) => (
                             e.target.checked ? [...actuales, carga.id] : actuales.filter((id) => id !== carga.id)
                           ))} />
                         {carga.tipo_producto} · {carga.peso_kg} kg · {carga.cliente_destinatario}
+                        {enOtroViaje && <span className="carga-etiqueta"> · viaje #{carga.viaje}</span>}
                       </label>
-                    ))}
+                    )
+                  })}
+                  {(relaciones.cargas || []).length === 0 && (
+                    <span className="ayuda">No hay cargas registradas. Crea una con el botón de abajo.</span>
+                  )}
+                  {mostrarNuevaCarga ? (
+                    <div className="nueva-carga">
+                      <input placeholder="Producto" value={nuevaCarga.tipo_producto}
+                        onChange={(e) => setNuevaCarga({ ...nuevaCarga, tipo_producto: e.target.value })} />
+                      <input type="number" placeholder="Peso (kg)" value={nuevaCarga.peso_kg}
+                        onChange={(e) => setNuevaCarga({ ...nuevaCarga, peso_kg: e.target.value })} />
+                      <input placeholder="Cliente" value={nuevaCarga.cliente_destinatario}
+                        onChange={(e) => setNuevaCarga({ ...nuevaCarga, cliente_destinatario: e.target.value })} />
+                      <div className="nueva-carga-acciones">
+                        <button type="button" className="secundario" onClick={() => setMostrarNuevaCarga(false)}>Cancelar</button>
+                        <button type="button" onClick={crearCargaRapida}>Guardar y seleccionar</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button type="button" className="enlace" onClick={() => setMostrarNuevaCarga(true)}>+ Crear carga nueva</button>
+                  )}
                 </div>
               )}
               {camionElegido && (
