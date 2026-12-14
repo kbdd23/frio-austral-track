@@ -152,13 +152,20 @@ td button.resolver { background: var(--verde-bg); color: #166534; border-color: 
 
 /* ---------- Mapa de flota ---------- */
 .mapa-flota { position: relative; height: 330px; border-radius: 12px; overflow: hidden; background: #0b1f3a; }
+.mapa-escena { position: absolute; inset: 0; transition: transform .25s ease; }
 .mapa-fondo { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pin-camion { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: .3rem; background: rgba(255,255,255,.95); color: var(--marino); border: 1px solid var(--borde); border-radius: 999px; padding: .18rem .5rem .18rem .2rem; font-size: .68rem; font-weight: 700; cursor: pointer; box-shadow: 0 8px 18px rgba(0,0,0,.3); transition: left 1.4s ease-in-out, top 1.4s ease-in-out; z-index: 2; }
-.pin-camion:hover { background: #fff; z-index: 5; }
+.pin-camion { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: .3rem; background: rgba(255,255,255,.95); color: var(--marino); border: 1px solid var(--borde); border-radius: 999px; padding: .18rem; font-size: .68rem; font-weight: 700; cursor: pointer; box-shadow: 0 8px 18px rgba(0,0,0,.3); transition: left 1.4s ease-in-out, top 1.4s ease-in-out; z-index: 2; }
+.pin-camion:hover { background: #fff; z-index: 8; padding-right: .5rem; }
 .pin-camion.en-ruta { border-color: var(--azul); }
 .pin-icono { width: 22px; height: 22px; border-radius: 50%; background: var(--azul-suave); color: var(--azul); display: grid; place-items: center; }
 .pin-camion.en-ruta .pin-icono { background: var(--azul); color: #fff; }
+.pin-etiqueta, .pin-temperatura { display: none; }
+.pin-camion:hover .pin-etiqueta, .pin-camion:hover .pin-temperatura,
+.pin-camion:focus-visible .pin-etiqueta, .pin-camion:focus-visible .pin-temperatura { display: inline; }
 .pin-temperatura { background: var(--verde-bg); color: #166534; border-radius: 999px; padding: 0 .3rem; font-size: .64rem; }
+.mapa-controles { position: absolute; top: .7rem; right: .7rem; display: flex; flex-direction: column; gap: .3rem; z-index: 6; }
+.mapa-controles button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--borde); background: rgba(255,255,255,.95); color: var(--marino); font-weight: 700; cursor: pointer; font-size: 1rem; line-height: 1; }
+.mapa-controles button:hover { background: #fff; }
 .mapa-leyenda { position: absolute; left: .7rem; bottom: .7rem; display: flex; gap: .7rem; background: rgba(11,31,58,.82); color: #e2e8f0; font-size: .68rem; padding: .35rem .6rem; border-radius: 999px; z-index: 3; }
 .mapa-leyenda span { display: inline-flex; align-items: center; gap: .3rem; }
 .punto { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }

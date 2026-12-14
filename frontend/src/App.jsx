@@ -197,34 +197,64 @@ const SEDE_POSICION = {
 
 function MapaFlota({ camiones, lecturas, onSeleccionar }) {
   const [desplazamiento, setDesplazamiento] = useState(0)
+  const [zoom, setZoom] = useState(1)
 
   useEffect(() => {
     const intervalo = setInterval(() => setDesplazamiento((valor) => valor + 0.15), 1500)
     return () => clearInterval(intervalo)
   }, [])
 
+  const porSede = {}
+  camiones.forEach((camion) => {
+    if (!porSede[camion.sede]) porSede[camion.sede] = []
+    porSede[camion.sede].push(camion)
+  })
+
+  const posiciones = {}
+  Object.entries(porSede).forEach(([sede, lista]) => {
+    const base = SEDE_POSICION[sede] || { x: 40, y: 50 }
+    lista.forEach((camion, indice) => {
+      const angulo = indice * 2.39996
+      const radio = lista.length > 1 ? 1.2 + Math.sqrt(indice) * 1.35 : 0
+      posiciones[camion.id] = {
+        x: base.x + Math.cos(angulo) * radio,
+        y: base.y + Math.sin(angulo) * radio * 0.65,
+      }
+    })
+  })
+
+  function cambiarZoom(delta) {
+    setZoom((valor) => Math.min(3, Math.max(1, Number((valor + delta).toFixed(1)))))
+  }
+
   return (
     <div className="mapa-flota">
-      <img className="mapa-fondo" src="/img/mapa-region.webp" alt="Mapa de la Región de Los Lagos y Aysén" />
-      {camiones.map((camion, indice) => {
-        const base = SEDE_POSICION[camion.sede] || { x: 40, y: 50 }
-        const enRuta = camion.estado === 'En Ruta'
-        const amplitud = enRuta ? 4.5 : 1.4
-        const x = base.x + Math.sin(desplazamiento + indice * 1.3) * amplitud
-        const y = base.y + Math.cos(desplazamiento * 0.8 + indice) * amplitud * 0.6
-        const ultima = lecturas.find((lectura) => lectura.camion_patente === camion.patente)
-        return (
-          <button key={camion.id} type="button"
-            className={`pin-camion ${enRuta ? 'en-ruta' : ''}`}
-            style={{ left: `${x}%`, top: `${y}%` }}
-            onClick={() => onSeleccionar(camion)}
-            title={`${camion.patente} · ${camion.estado}`}>
-            <span className="pin-icono"><Icono nombre="camion" tamano={14} /></span>
-            <span className="pin-etiqueta">{camion.patente}</span>
-            {ultima && <span className="pin-temperatura">{Math.round(Number(ultima.temperatura))}°</span>}
-          </button>
-        )
-      })}
+      <div className="mapa-escena" style={{ transform: `scale(${zoom})` }}>
+        <img className="mapa-fondo" src="/img/mapa-region.webp" alt="Mapa de la Región de Los Lagos y Aysén" />
+        {camiones.map((camion) => {
+          const base = posiciones[camion.id] || { x: 40, y: 50 }
+          const enRuta = camion.estado === 'En Ruta'
+          const amplitud = enRuta ? 1.6 : 0.5
+          const x = base.x + Math.sin(desplazamiento + camion.id) * amplitud
+          const y = base.y + Math.cos(desplazamiento * 0.8 + camion.id) * amplitud * 0.6
+          const ultima = lecturas.find((lectura) => lectura.camion_patente === camion.patente)
+          return (
+            <button key={camion.id} type="button"
+              className={`pin-camion ${enRuta ? 'en-ruta' : ''}`}
+              style={{ left: `${x}%`, top: `${y}%` }}
+              onClick={() => onSeleccionar(camion)}
+              title={`${camion.patente} · ${camion.estado}`}>
+              <span className="pin-icono"><Icono nombre="camion" tamano={14} /></span>
+              <span className="pin-etiqueta">{camion.patente}</span>
+              {ultima && <span className="pin-temperatura">{Math.round(Number(ultima.temperatura))}°</span>}
+            </button>
+          )
+        })}
+      </div>
+      <div className="mapa-controles">
+        <button type="button" onClick={() => cambiarZoom(0.5)} title="Acercar">+</button>
+        <button type="button" onClick={() => cambiarZoom(-0.5)} title="Alejar">-</button>
+      </div>
       <div className="mapa-leyenda">
         <span><i className="punto verde" /> Disponible</span>
         <span><i className="punto azul" /> En ruta</span>
@@ -783,8 +813,6 @@ function RutaProtegida({ children }) {
 }
 
 function PaginaDashboard() {
-  // El panel es solo para gerencia; la API responde 403 al conductor.
-  if (usuarioActual()?.rol === 'CONDUCTOR') return <Navigate to="/viajes" replace />
   return <RutaProtegida><Layout titulo="Panel de Operaciones" subtitulo="Monitoreo en tiempo real de la flota"><Dashboard /></Layout></RutaProtegida>
 }
 
@@ -798,7 +826,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/" element={<PaginaDashboard />} />
+        <Route path="/" element={<RutaProtegida><Layout titulo="Panel de Operaciones" subtitulo="Monitoreo en tiempo real de la flota"><Dashboard /></Layout></RutaProtegida>} />
         <Route path="/dashboard" element={<PaginaDashboard />} />
         <Route path="/temperaturas" element={<RutaProtegida><Layout titulo="Monitoreo térmico" subtitulo="Módulo B · Lecturas y alertas de cadena de frío"><Termico /></Layout></RutaProtegida>} />
         {RECURSOS.map((r) => (
