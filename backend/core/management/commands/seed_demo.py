@@ -12,6 +12,14 @@ from termico.services import evaluar_lectura
 class Command(BaseCommand):
     help = 'Crea usuarios de prueba y datos demo del Anexo A (logística), de forma idempotente.'
 
+    @staticmethod
+    def obtener_o_crear(modelo, filtros, valores):
+        """Devuelve el primer registro que cumpla los filtros o lo crea."""
+        objeto = modelo.objects.filter(**filtros).first()
+        if objeto:
+            return objeto
+        return modelo.objects.create(**filtros, **valores)
+
     def handle(self, *args, **options):
         admin, _ = Usuario.objects.get_or_create(
             username='admin', defaults={
@@ -90,37 +98,35 @@ class Command(BaseCommand):
             }
         )
 
-        ruta1, _ = Ruta.objects.get_or_create(
-            origen='Puerto Montt', destino='Hotel del Sur', defaults={
-                'distancia_km': 120, 'duracion_min': 150,
-            }
+        ruta1 = self.obtener_o_crear(
+            Ruta, {'origen': 'Puerto Montt', 'destino': 'Hotel del Sur'},
+            {'distancia_km': 120, 'duracion_min': 150},
         )
-        ruta2, _ = Ruta.objects.get_or_create(
-            origen='Castro', destino='Santiago', defaults={
-                'distancia_km': 1050, 'duracion_min': 840,
-            }
+        ruta2 = self.obtener_o_crear(
+            Ruta, {'origen': 'Castro', 'destino': 'Santiago'},
+            {'distancia_km': 1050, 'duracion_min': 840},
         )
 
-        carga1, _ = Carga.objects.get_or_create(
-            tipo_producto='Salmón premium', defaults={
+        carga1 = self.obtener_o_crear(
+            Carga, {'tipo_producto': 'Salmón premium'},
+            {
                 'cantidad': 200, 'peso_kg': 4000,
                 'cliente_destinatario': 'Hotel del Sur',
                 'condiciones_conservacion': '-22 a -18 °C',
-            }
+            },
         )
-        carga2, _ = Carga.objects.get_or_create(
-            tipo_producto='Centolla', defaults={
+        carga2 = self.obtener_o_crear(
+            Carga, {'tipo_producto': 'Centolla'},
+            {
                 'cantidad': 50, 'peso_kg': 500,
                 'cliente_destinatario': 'Supermercados Sur',
                 'condiciones_conservacion': '-22 a -18 °C',
-            }
+            },
         )
 
-        viaje, _ = Viaje.objects.get_or_create(
-            camion=camion1, conductor=conductor, ruta=ruta1, defaults={
-                'estado': Viaje.Estado.PROGRAMADO,
-                'fecha_programada': timezone.now(),
-            }
+        viaje = self.obtener_o_crear(
+            Viaje, {'camion': camion1, 'conductor': conductor, 'ruta': ruta1},
+            {'estado': Viaje.Estado.PROGRAMADO, 'fecha_programada': timezone.now()},
         )
         carga1.viaje = viaje
         carga2.viaje = viaje
@@ -177,12 +183,28 @@ class Command(BaseCommand):
             )
 
         for tipo, cantidad, peso, cliente in cargas_extra:
-            Carga.objects.get_or_create(
-                tipo_producto=tipo, defaults={
+            self.obtener_o_crear(
+                Carga, {'tipo_producto': tipo},
+                {
                     'cantidad': cantidad, 'peso_kg': peso,
                     'cliente_destinatario': cliente,
                     'condiciones_conservacion': '-22 a -18 °C',
-                }
+                },
+            )
+
+        # Cargas libres para poder asignar a viajes nuevos
+        cargas_libres = [
+            ('Pescado fresco', 120, 1800, 'Hotel del Sur'),
+            ('Centolla del sur', 30, 400, 'Supermercados Sur'),
+        ]
+        for tipo, cantidad, peso, cliente in cargas_libres:
+            self.obtener_o_crear(
+                Carga, {'tipo_producto': tipo},
+                {
+                    'cantidad': cantidad, 'peso_kg': peso,
+                    'cliente_destinatario': cliente,
+                    'condiciones_conservacion': '-22 a -18 °C',
+                },
             )
 
         for patente, username, ruta, estado, tipo in viajes_extra:
@@ -191,9 +213,10 @@ class Command(BaseCommand):
             carga_extra = Carga.objects.filter(tipo_producto=tipo).first()
             if not (camion_extra and conductor_extra and carga_extra):
                 continue
-            viaje_extra, _ = Viaje.objects.get_or_create(
-                camion=camion_extra, conductor=conductor_extra, ruta=ruta,
-                defaults={'estado': estado, 'fecha_programada': timezone.now()},
+            viaje_extra = self.obtener_o_crear(
+                Viaje,
+                {'camion': camion_extra, 'conductor': conductor_extra, 'ruta': ruta},
+                {'estado': estado, 'fecha_programada': timezone.now()},
             )
             if viaje_extra.cargas.count() == 0:
                 carga_extra.viaje = viaje_extra

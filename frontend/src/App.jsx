@@ -640,7 +640,14 @@ function Crud({ recurso }) {
   }
 
   function opcionesRelacion(campo) {
-    return (relaciones[campo.recurso] || []).map((item) => ({
+    let lista = relaciones[campo.recurso] || []
+    if (recurso === 'viajes' && campo.recurso === 'camiones') {
+      lista = lista.filter((camion) => camion.estado === 'Disponible' || camion.id === Number(form.camion))
+    }
+    if (recurso === 'viajes' && campo.recurso === 'conductores') {
+      lista = lista.filter((conductor) => conductor.disponibilidad !== false || conductor.id === Number(form.conductor))
+    }
+    return lista.map((item) => ({
       valor: item.id, etiqueta: etiquetaRelacion(campo.recurso, item),
     }))
   }
@@ -863,22 +870,22 @@ function Crud({ recurso }) {
                 <div className="cargas-viaje">
                   <strong>Cargas del viaje</strong>
                   <span className="ayuda">Marca las cargas que llevará este viaje. Necesita al menos una para poder iniciar.</span>
-                  {(relaciones.cargas || []).map((carga) => {
-                    const seleccionada = cargasSeleccionadas.includes(carga.id)
-                    const enOtroViaje = carga.viaje && !seleccionada
-                    return (
-                      <label key={carga.id} className={enOtroViaje ? 'carga-ocupada' : ''}>
-                        <input type="checkbox" checked={seleccionada} disabled={!!enOtroViaje}
-                          onChange={(e) => setCargasSeleccionadas((actuales) => (
-                            e.target.checked ? [...actuales, carga.id] : actuales.filter((id) => id !== carga.id)
-                          ))} />
-                        {carga.tipo_producto} · {carga.peso_kg} kg · {carga.cliente_destinatario}
-                        {enOtroViaje && <span className="carga-etiqueta"> · viaje #{carga.viaje}</span>}
-                      </label>
-                    )
-                  })}
-                  {(relaciones.cargas || []).length === 0 && (
-                    <span className="ayuda">No hay cargas registradas. Crea una con el botón de abajo.</span>
+                  {(relaciones.cargas || [])
+                    .filter((carga) => !carga.viaje || cargasSeleccionadas.includes(carga.id))
+                    .map((carga) => {
+                      const seleccionada = cargasSeleccionadas.includes(carga.id)
+                      return (
+                        <label key={carga.id}>
+                          <input type="checkbox" checked={seleccionada}
+                            onChange={(e) => setCargasSeleccionadas((actuales) => (
+                              e.target.checked ? [...actuales, carga.id] : actuales.filter((id) => id !== carga.id)
+                            ))} />
+                          {carga.tipo_producto} · {carga.peso_kg} kg · {carga.cliente_destinatario}
+                        </label>
+                      )
+                    })}
+                  {(relaciones.cargas || []).filter((carga) => !carga.viaje).length === 0 && (
+                    <span className="ayuda">No hay cargas libres. Crea una nueva aquí mismo.</span>
                   )}
                   {mostrarNuevaCarga ? (
                     <div className="nueva-carga">
@@ -886,7 +893,7 @@ function Crud({ recurso }) {
                         onChange={(e) => setNuevaCarga({ ...nuevaCarga, tipo_producto: e.target.value })} />
                       <input type="number" placeholder="Peso (kg)" value={nuevaCarga.peso_kg}
                         onChange={(e) => setNuevaCarga({ ...nuevaCarga, peso_kg: e.target.value })} />
-                      <input placeholder="Cliente" value={nuevaCarga.cliente_destinatario}
+                      <input placeholder="Cliente (opcional)" value={nuevaCarga.cliente_destinatario}
                         onChange={(e) => setNuevaCarga({ ...nuevaCarga, cliente_destinatario: e.target.value })} />
                       <div className="nueva-carga-acciones">
                         <button type="button" className="secundario" onClick={() => setMostrarNuevaCarga(false)}>Cancelar</button>
